@@ -1,0 +1,1110 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1E5A48">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+</head><body>
+<title>Rummy Helper</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one phone column — sticky table header, hand laid out as group "trays", fixed tab bar; keypad slides up as a sheet */
+:root{
+  --table:#E4EBE6; --surface:#F7FAF8; --fg:#17211D; --muted:#5B6B64; --line:#C9D4CE;
+  --felt:#1E5A48; --felt-ink:#FFFFFF;
+  --card:#FFFFFF; --card-ink:#1B1B1F; --card-red:#C3262E; --card-edge:#B9C4BE;
+  --pure:#2D7A57; --pure-bg:#DDEFE5; --seq:#2D5CA6; --seq-bg:#DDE6F5; --set:#A9711A; --set-bg:#F5EAD6; --loose-bg:#EDF1EE;
+  --good:#2D7A57; --warn:#B4541A; --hot:#C3262E;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"Inter", "Segoe UI", system-ui, sans-serif;
+  --index:"Barlow Condensed", "Arial Narrow", "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --table:#0E1915; --surface:#15231E; --fg:#E3ECE7; --muted:#93A69D; --line:#2A3C35;
+  --felt:#3FA582; --felt-ink:#06140F;
+  --card:#F4F1E8; --card-ink:#1B1B1F; --card-red:#C3262E; --card-edge:#0A120F;
+  --pure:#5CC994; --pure-bg:#16362A; --seq:#7FA8F0; --seq-bg:#18273F; --set:#E3A84B; --set-bg:#3A2C14; --loose-bg:#1B2A24;
+  --good:#5CC994; --warn:#F09A5B; --hot:#FF6B6B; color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --table:#0E1915; --surface:#15231E; --fg:#E3ECE7; --muted:#93A69D; --line:#2A3C35;
+  --felt:#3FA582; --felt-ink:#06140F;
+  --card:#F4F1E8; --card-ink:#1B1B1F; --card-red:#C3262E; --card-edge:#0A120F;
+  --pure:#5CC994; --pure-bg:#16362A; --seq:#7FA8F0; --seq-bg:#18273F; --set:#E3A84B; --set-bg:#3A2C14; --loose-bg:#1B2A24;
+  --good:#5CC994; --warn:#F09A5B; --hot:#FF6B6B; color-scheme:dark; }
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+.panel > .btn,.view > .btn{flex:none}
+body{background:var(--table);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--felt)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--seq);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* header */
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--felt);color:var(--felt-ink)}
+header.top .wrap{display:flex;align-items:center;gap:10px;padding-block:10px}
+.brand{font-family:var(--display);font-weight:800;font-size:19px;letter-spacing:-.01em;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600;border:1px solid currentColor;white-space:nowrap;background:transparent}
+.iconbtn{border:0;background:transparent;color:inherit;font-weight:600;font-size:14px;padding:6px 8px;border-radius:8px}
+.iconbtn:disabled{opacity:.4}
+
+main{padding-block:14px 110px}
+.view{display:flex;flex-direction:column;gap:14px}
+h2{font-family:var(--display);font-weight:800;font-size:22px;margin:0;text-wrap:balance;letter-spacing:-.01em}
+h3{font-family:var(--display);font-weight:600;font-size:16px;margin:0}
+.lab{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.muted{color:var(--muted)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+
+/* example note */
+.note{font-size:13px;border:1px dashed var(--line);border-radius:10px;padding:8px 12px;color:var(--muted);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+
+/* score strip */
+.strip{display:flex;gap:10px;align-items:stretch}
+.stat{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-width:0}
+.stat b{display:block;font-family:var(--index);font-size:30px;line-height:1.05;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+
+/* advice banner */
+.advice{border-radius:14px;padding:12px 14px;background:var(--felt);color:var(--felt-ink);display:flex;flex-direction:column;gap:4px}
+.advice .big{font-family:var(--display);font-weight:800;font-size:20px;line-height:1.2}
+.advice.skip{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.advice.declare{background:var(--set);color:#1A1205}
+.advice small{opacity:.85;font-size:13px}
+
+/* playing cards */
+.pc{position:relative;width:46px;height:64px;flex:none;background:var(--card);color:var(--card-ink);border:1px solid var(--card-edge);border-radius:7px;padding:3px 0 0 5px;display:flex;flex-direction:column;align-items:flex-start;box-shadow:0 1px 0 rgba(0,0,0,.08);text-align:left;transition:transform .12s}
+.pc.red{color:var(--card-red)}
+.pc .r{font-family:var(--index);font-weight:700;font-size:22px;line-height:1}
+.pc .s{font-size:18px;line-height:1}
+.pc .jk{font-family:var(--index);font-weight:700;font-size:13px;letter-spacing:.04em;writing-mode:vertical-rl;color:#6B2BB0;margin-top:2px}
+.pc .wb{position:absolute;right:3px;bottom:3px;font-style:normal;font-family:var(--index);font-weight:700;font-size:10px;background:#6B2BB0;color:#fff;border-radius:4px;padding:0 3px}
+.pc.sel{transform:translateY(-8px);border:2px solid var(--hot)}
+.pc.sug::after{content:"THROW";position:absolute;left:50%;top:-9px;transform:translateX(-50%);font-family:var(--index);font-weight:700;font-size:10px;letter-spacing:.06em;background:var(--hot);color:#fff;border-radius:4px;padding:0 4px}
+.pc.new{box-shadow:0 0 0 3px var(--seq)}
+.pc.sm{width:34px;height:46px;padding:2px 0 0 4px;border-radius:5px}
+.pc.sm .r{font-size:17px}.pc.sm .s{font-size:13px}.pc.sm .jk{font-size:10px}
+.pc.dead{opacity:.45}
+
+/* hand trays */
+.trays{display:flex;flex-wrap:wrap;gap:10px}
+.tray{border-radius:12px;padding:8px 10px 10px;display:flex;flex-direction:column;gap:6px;background:var(--loose-bg);border:1px solid var(--line)}
+.tray .tl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.tray .cards{display:flex;flex-wrap:wrap;gap:4px}
+.tray.pure{background:var(--pure-bg);border-color:var(--pure)} .tray.pure .tl{color:var(--pure)}
+.tray.seq{background:var(--seq-bg);border-color:var(--seq)} .tray.seq .tl{color:var(--seq)}
+.tray.set{background:var(--set-bg);border-color:var(--set)} .tray.set .tl{color:var(--set)}
+.tray.loose .tl{color:var(--muted)}
+.tray.wide{flex-basis:100%}
+
+/* buttons */
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.btn{flex:1 1 140px;min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:16px;padding:10px 14px}
+.btn.pri{background:var(--felt);color:var(--felt-ink);border-color:var(--felt)}
+.btn.hot{background:var(--hot);color:#fff;border-color:var(--hot)}
+.btn.sm{min-height:40px;font-size:14px;flex:0 1 auto;padding:6px 12px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.armed{background:var(--warn);color:#fff;border-color:var(--warn)}
+
+/* Claude advice */
+.aibox{border:2px solid var(--seq);background:var(--seq-bg);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.aibox .lab{color:var(--seq)}
+.aibig{font-family:var(--display);font-weight:800;font-size:19px}
+.autoai{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.autoai input{width:18px;height:18px}
+
+/* opponents */
+.opps{display:flex;flex-direction:column;gap:8px}
+.opp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.opp .nm{font-weight:600;min-width:72px}
+.pile{display:flex;align-items:center;gap:12px}
+
+/* tabs */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(4,1fr)}
+nav.tabs button{border:0;background:transparent;padding:10px 0 12px;font-size:13px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button .g{font-size:20px;line-height:1}
+nav.tabs button[aria-selected="true"]{color:var(--felt)}
+
+/* sheet / keypad */
+.scrim{position:fixed;inset:0;background:rgba(5,12,9,.5);z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--surface);border-radius:18px 18px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto;box-shadow:0 -10px 30px rgba(0,0,0,.25)}
+.sheet .wrap{display:flex;flex-direction:column;gap:12px;padding-block:14px 0}
+.sheethead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.suits{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.ranks{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.key{min-height:54px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--card-ink);font-family:var(--index);font-weight:700;font-size:24px;position:relative}
+.key.red{color:var(--card-red)}
+.key.on{outline:3px solid var(--felt);outline-offset:-1px;background:var(--pure-bg);color:var(--fg)}
+.key.on.red{color:var(--card-red)}
+.key .left{position:absolute;right:4px;top:2px;font-family:var(--body);font-size:10px;font-weight:600;color:var(--muted)}
+.key.gone{opacity:.45}
+.key.jkey{font-size:15px;color:#6B2BB0}
+.entered{display:flex;flex-wrap:wrap;gap:4px;min-height:46px}
+
+/* tracker */
+.grid{overflow-x:auto}
+.grid table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%;min-width:330px}
+.grid th,.grid td{text-align:center;padding:4px 2px;font-size:13px}
+.grid th{font-family:var(--index);font-size:15px;color:var(--muted)}
+.grid td span{display:inline-block;min-width:24px;border-radius:6px;padding:2px 0;font-weight:600}
+.l2{background:var(--pure-bg);color:var(--pure)} .l1{background:var(--set-bg);color:var(--set)} .l0{background:transparent;color:var(--muted);text-decoration:line-through}
+.needs{display:flex;flex-wrap:wrap;gap:8px}
+.need{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 10px 6px 6px;background:var(--surface)}
+.need b{font-variant-numeric:tabular-nums}
+.loglist{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.loglist div{display:flex;gap:8px;align-items:center}
+
+/* score */
+.rounds{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.rounds td,.rounds th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}
+.rounds td:last-child,.rounds th:last-child{text-align:right}
+.numin{width:100%;min-height:52px;font-size:22px;font-family:var(--index);font-weight:700;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--card-ink);padding:6px 12px}
+
+.stepper{display:flex;align-items:center;gap:12px}
+.stepper b{font-family:var(--index);font-size:32px;min-width:28px;text-align:center}
+.stepper button{width:52px;height:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--card-ink);font-size:24px;font-weight:700}
+
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<header class="top"><div class="wrap">
+  <div class="brand">Rummy Helper</div>
+  <span class="chip" id="jokerChip"></span>
+  <button class="iconbtn" id="undoBtn" type="button" aria-label="Undo last step">↶ Undo</button>
+</div></header>
+
+<main class="wrap" id="main"></main>
+
+<nav class="tabs" aria-label="Screens"><div class="wrap" role="tablist">
+  <button type="button" role="tab" data-tab="hand"><span class="g">🂡</span>My hand</button>
+  <button type="button" role="tab" data-tab="tracker"><span class="g">👁</span>Tracker</button>
+  <button type="button" role="tab" data-tab="score"><span class="g">#</span>Score</button>
+  <button type="button" role="tab" data-tab="setup"><span class="g">⚙</span>Setup</button>
+</div></nav>
+
+<div id="sheetRoot"></div>
+<input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
+
+<script>
+/* ===== Rummy brain (13-card rummy) ===== */
+const RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const SUITS = ['♠','♥','♦','♣'];
+const RED = { '♥': 1, '♦': 1 };
+const rv = r => RANKS.indexOf(r) + 1;               // A=1 … K=13
+const label = c => c.rank === 'JOKER' ? '🃏' : c.rank + c.suit;
+const kindKey = c => c.rank === 'JOKER' ? 'JOKER' : c.rank + c.suit;
+const isWild = (c, wild) => c.rank === 'JOKER' || c.rank === wild;
+function cardPts(c, wild) {
+  if (isWild(c, wild)) return 0;
+  const v = rv(c.rank);
+  return (v === 1 || v > 10) ? 10 : v;
+}
+// joker card from setup -> wild rank. A printed joker as the cut card makes Aces wild.
+const wildRankOf = j => !j ? null : (j.rank === 'JOKER' ? 'A' : j.rank);
+
+function isRun(vals) {               // natural values, ace may be 1 or 14
+  const tryVals = v => {
+    const s = [...v].sort((a, b) => a - b);
+    for (let i = 1; i < s.length; i++) if (s[i] !== s[i - 1] + 1) return false;
+    return true;
+  };
+  if (tryVals(vals)) return true;
+  if (vals.includes(1)) return tryVals(vals.map(x => x === 1 ? 14 : x));
+  return false;
+}
+// can natural values + j jokers fill a window of n consecutive ranks (1..14, no wrap)?
+function seqWindow(vals, n) {
+  for (let low = 1; low + n - 1 <= 14; low++) {
+    const hi = low + n - 1;
+    const used = new Set();
+    let ok = true;
+    for (const v of vals) {
+      let p = (v >= low && v <= hi) ? v : (v === 1 && hi >= 14 ? 14 : -1);
+      if (p === -1 || used.has(p)) { ok = false; break; }
+      used.add(p);
+    }
+    if (ok) return low;
+  }
+  return -1;
+}
+
+// classify a group of cards: 'pure' | 'seq' | 'set' | null
+function classify(cards, wild) {
+  const n = cards.length;
+  if (n < 3) return null;
+  const noPrinted = cards.every(c => c.rank !== 'JOKER');
+  if (noPrinted && n <= 14) {
+    const s = cards[0].suit;
+    if (cards.every(c => c.suit === s)) {
+      const vals = cards.map(c => rv(c.rank));
+      if (new Set(vals).size === n && isRun(vals)) return 'pure';
+    }
+  }
+  const nat = cards.filter(c => !isWild(c, wild));
+  if (nat.length >= 1 && n <= 14) {
+    const s = nat[0].suit;
+    if (nat.every(c => c.suit === s)) {
+      const vals = nat.map(c => rv(c.rank));
+      if (new Set(vals).size === vals.length && seqWindow(vals, n) !== -1) return 'seq';
+    }
+  }
+  if (n <= 4) {
+    if (noPrinted && cards.every(c => c.rank === cards[0].rank) && new Set(cards.map(c => c.suit)).size === n) return 'set';
+    if (nat.length >= 1 && nat.every(c => c.rank === nat[0].rank) && new Set(nat.map(c => c.suit)).size === nat.length) return 'set';
+  }
+  return null;
+}
+
+// can this partial group still grow into a meld? (prunes the search)
+function extendable(cards, wild) {
+  const uniq = (arr, f) => new Set(arr.map(f)).size === arr.length;
+  const np = cards.filter(c => c.rank !== 'JOKER');
+  const nw = cards.filter(c => !isWild(c, wild));
+  const allNatural = np.length === cards.length;
+  if (nw.length === 0) return true;
+  // sequence potential (wilds as jokers, or wild-rank cards as naturals)
+  if (nw.every(c => c.suit === nw[0].suit) && uniq(nw, c => c.rank)) return true;
+  if (allNatural && np.every(c => c.suit === np[0].suit) && uniq(np, c => c.rank)) return true;
+  if (cards.length > 4) return false;
+  // set potential
+  if (nw.every(c => c.rank === nw[0].rank) && uniq(nw, c => c.suit)) return true;
+  if (allNatural && np.every(c => c.rank === np[0].rank) && uniq(np, c => c.suit)) return true;
+  return false;
+}
+
+const INF = 1e9, W = 64; // cost = points*W + loose-card count (tie-break: fewer loose cards)
+
+function analyze(hand, wild) {
+  const n = hand.length;
+  const pts = hand.map(c => cardPts(c, wild));
+  const total = pts.reduce((a, b) => a + b, 0);
+  const byLow = Array.from({ length: n }, () => []);
+  // enumerate candidate melds by DFS with pruning
+  const cur = [];
+  (function dfs(start, mask) {
+    if (cur.length >= 3) {
+      const t = classify(cur.map(i => hand[i]), wild);
+      if (t) byLow[cur[0]].push({ mask, type: t });
+    }
+    if (cur.length >= 14) return;
+    for (let i = start; i < n; i++) {
+      cur.push(i);
+      if (extendable(cur.map(k => hand[k]), wild)) dfs(i + 1, mask | (1 << i));
+      cur.pop();
+    }
+  })(0, 0);
+
+  const memo = new Map();
+  // mode 0 = any melds; mode 1 = pure sequences only
+  function solve(mask, np, ns, mode) {
+    if (mask === 0) return (np || ns) ? INF : 0;
+    const key = ((mask * 2 + np) * 3 + ns) * 2 + mode;
+    const hit = memo.get(key);
+    if (hit) return hit.cost;
+    let i = 0; while (!(mask & (1 << i))) i++;
+    let best = pts[i] * W + 1 + solve(mask & ~(1 << i), np, ns, mode), choice = null;
+    for (const m of byLow[i]) {
+      if ((m.mask & mask) !== m.mask) continue;
+      if (mode === 1 && m.type !== 'pure') continue;
+      const np2 = m.type === 'pure' ? 0 : np;
+      const ns2 = m.type === 'set' ? ns : Math.max(0, ns - 1);
+      const c = solve(mask ^ m.mask, np2, ns2, mode);
+      if (c < best) { best = c; choice = m; }
+    }
+    memo.set(key, { cost: best, choice });
+    return best;
+  }
+  function trace(mask, np, ns, mode) {
+    const groups = [], loose = [];
+    while (mask) {
+      const key = ((mask * 2 + np) * 3 + ns) * 2 + mode;
+      const { choice } = memo.get(key);
+      let i = 0; while (!(mask & (1 << i))) i++;
+      if (!choice) { loose.push(i); mask &= ~(1 << i); continue; }
+      const idx = []; for (let k = 0; k < n; k++) if (choice.mask & (1 << k)) idx.push(k);
+      groups.push({ type: choice.type, idx });
+      if (choice.type === 'pure') np = 0;
+      if (choice.type !== 'set') ns = Math.max(0, ns - 1);
+      mask ^= choice.mask;
+    }
+    return { groups, loose };
+  }
+  const full = n >= 31 ? 0 : (1 << n) - 1;
+  if (n === 0) return { points: 0, groups: [], loose: [], valid: false, total: 0, hasPure: false, seqCount: 0, looseCount: 0, rule: 'empty' };
+
+  const A = solve(full, 1, 2, 0);
+  const U = solve(full, 0, 0, 0);
+  const P = solve(full, 0, 0, 1);
+  const aPts = A >= INF ? INF : Math.floor(A / W);
+  let hasPureCover = false;
+  const pTrace = trace(full, 0, 0, 1);
+  if (pTrace.groups.length) hasPureCover = true;
+  const bPts = hasPureCover ? Math.floor(P / W) : INF;
+  let points = Math.min(aPts, bPts, total);
+  let rule;
+  if (aPts <= bPts && aPts <= total) rule = 'valid';
+  else if (hasPureCover) rule = 'needSecondSeq';
+  else rule = 'noPure';
+  points = Math.min(points, 80);
+
+  const pick = aPts < INF ? trace(full, 1, 2, 0) : trace(full, 0, 0, 0);
+  const groups = pick.groups.map(g => ({ type: g.type, cards: orderGroup(g.idx.map(k => hand[k]), g.type, wild) }));
+  const loose = pick.loose.map(k => hand[k]).sort((a, b) => (SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit)) || (rv(a.rank) - rv(b.rank)));
+  const seqCount = groups.filter(g => g.type !== 'set').length;
+  const hasPure = groups.some(g => g.type === 'pure');
+  const valid = aPts < INF && pick.loose.length === 0;
+  const loosePts = loose.reduce((s, c) => s + cardPts(c, wild), 0);
+  return { points, groups, loose, valid, total, hasPure, seqCount, rule, loosePts, looseCount: loose.length, unconstrainedPts: Math.floor(U / W) };
+}
+
+// put cards of a group in table order (jokers in their gaps)
+function orderGroup(cards, type, wild) {
+  if (type === 'set') return [...cards].sort((a, b) => (isWild(a, wild) - isWild(b, wild)) || (SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit)));
+  if (type === 'pure') {
+    const vals = cards.map(c => rv(c.rank));
+    const hiAce = vals.includes(1) && vals.includes(13);
+    const v = c => (hiAce && rv(c.rank) === 1) ? 14 : rv(c.rank);
+    return [...cards].sort((a, b) => v(a) - v(b));
+  }
+  const nat = cards.filter(c => !isWild(c, wild));
+  const jok = cards.filter(c => isWild(c, wild));
+  const low = seqWindow(nat.map(c => rv(c.rank)), cards.length);
+  const slots = new Array(cards.length).fill(null);
+  for (const c of nat) {
+    let p = rv(c.rank);
+    if (p < low || p > low + cards.length - 1) p = 14;
+    slots[p - low] = c;
+  }
+  // put spare jokers at the ends rather than splitting
+  for (let i = 0; i < slots.length; i++) if (!slots[i]) slots[i] = jok.shift();
+  return slots;
+}
+
+/* ---- live copies & potential ---- */
+// seen: map kindKey -> copies out of play (discards, cut card); handCounts computed here
+function liveCopies(kind, hand, seen, decks) {
+  const inHand = hand.filter(c => kindKey(c) === kind).length;
+  return Math.max(0, decks - inHand - (seen[kind] || 0));
+}
+const kindOf = (rankVal, suit) => {
+  if (rankVal === 14) rankVal = 1;
+  if (rankVal < 1 || rankVal > 13) return null;
+  return RANKS[rankVal - 1] + suit;
+};
+
+// partial pairs among loose cards -> list of {a, b, needs:[kinds], kind:'run'|'gap'|'pair'}
+function partials(loose, wild) {
+  const out = [];
+  const nat = loose.filter(c => !isWild(c, wild));
+  for (let i = 0; i < nat.length; i++) for (let j = i + 1; j < nat.length; j++) {
+    const a = nat[i], b = nat[j];
+    if (a.suit === b.suit) {
+      let x = rv(a.rank), y = rv(b.rank);
+      let d = Math.abs(x - y);
+      if (d === 12) { d = 1; x = x === 1 ? 14 : x; y = y === 1 ? 14 : y; } // A-K
+      else if (d === 11) { d = 2; x = x === 1 ? 14 : x; y = y === 1 ? 14 : y; } // A-Q
+      const lo = Math.min(x, y), hi = Math.max(x, y);
+      if (d === 1) out.push({ a, b, type: 'run', needs: [kindOf(lo - 1, a.suit), kindOf(hi + 1, a.suit)].filter(Boolean) });
+      else if (d === 2) out.push({ a, b, type: 'gap', needs: [kindOf(lo + 1, a.suit)] });
+    } else if (a.rank === b.rank) {
+      out.push({ a, b, type: 'pair', needs: SUITS.filter(s => s !== a.suit && s !== b.suit).map(s => a.rank + s) });
+    }
+  }
+  // a wild-rank card is a joker anyway; don't list it as a "needed" card
+  for (const p of out) p.needs = p.needs.filter(k => !wild || !k.startsWith(wild) || k.length !== wild.length + 1);
+  return out;
+}
+
+function evalHand(hand, ctx) {
+  const r = analyze(hand, ctx.wild);
+  let potential = 0;
+  const ps = partials(r.loose, ctx.wild);
+  for (const p of ps) {
+    const outs = p.needs.reduce((s, k) => s + liveCopies(k, hand, ctx.seen, ctx.decks), 0);
+    const base = p.type === 'run' ? 1.2 : 0.7;
+    potential += outs === 0 ? 0.1 : base + 0.3 * Math.min(outs, 4);
+  }
+  // a loose joker is still valuable
+  const score = r.points + 0.3 * r.loosePts - 1.5 * potential;
+  return { score, r, partials: ps };
+}
+
+// 14 cards: which to throw. exclude: id of card that may not be thrown (just picked from discard)
+function bestThrow(hand, ctx, excludeId) {
+  const tried = new Map();
+  let best = null;
+  for (let i = 0; i < hand.length; i++) {
+    const c = hand[i];
+    if (c.id === excludeId) continue;
+    if (isWild(c, ctx.wild)) continue;
+    const k = kindKey(c);
+    if (tried.has(k)) continue;
+    const rest = hand.filter((_, j) => j !== i);
+    const e = evalHand(rest, ctx);
+    tried.set(k, true);
+    const cand = { card: c, eval: e };
+    if (!best || e.score < best.eval.score - 1e-9 || (Math.abs(e.score - best.eval.score) < 1e-9 && cardPts(c, ctx.wild) > cardPts(best.card, ctx.wild))) best = cand;
+  }
+  if (!best) { // only jokers left to throw (very rare)
+    const c = hand.find(x => x.id !== excludeId);
+    best = { card: c, eval: evalHand(hand.filter(x => x !== c), ctx) };
+  }
+  best.reason = throwReason(hand, best, ctx);
+  best.declare = best.eval.r.valid;
+  return best;
+}
+
+function throwReason(hand, best, ctx) {
+  const c = best.card, L = label(c), p = cardPts(c, ctx.wild);
+  if (best.eval.r.valid) return `Throw ${L} and DECLARE — the other 13 cards are all grouped.`;
+  const full = analyze(hand, ctx.wild);
+  const inGroup = full.groups.some(g => g.cards.includes(c));
+  if (inGroup) return `${L} — every card is busy, this one hurts the least.`;
+  const links = partials(full.loose, ctx.wild).filter(x => x.a === c || x.b === c);
+  const live = links.reduce((s, x) => s + x.needs.reduce((t, k) => t + liveCopies(k, hand, ctx.seen, ctx.decks), 0), 0);
+  if (!links.length) return `${L} isn't close to any group` + (p >= 10 ? ` and it costs ${p} pts.` : '.');
+  if (live === 0) return `${L} is close to a group, but the cards it needs are all gone.`;
+  return `${L} is your weakest link` + (p >= 8 ? ` (${p} pts).` : '.');
+}
+
+// 13 cards + top of discard pile: take it?
+function pickAdvice(hand, top, ctx) {
+  if (!top) return null;
+  if (isWild(top, ctx.wild)) return { take: true, reason: `${label(top)} is a joker. Always take a joker.` };
+  const base = evalHand(hand, ctx);
+  const tmp = { ...top, id: '__top' };
+  const plus = [...hand, tmp];
+  const bt = bestThrow(plus, ctx, '__top');
+  const gain = base.score - bt.eval.score;
+  const g = bt.eval.r.groups.find(gr => gr.cards.includes(tmp));
+  if (bt.eval.r.valid) return { take: true, gain, reason: `Take ${label(top)}, throw ${label(bt.card)}, and DECLARE!` };
+  if (g && gain > 0.5) {
+    const name = { pure: 'a pure sequence', seq: 'a sequence', set: 'a set' }[g.type];
+    return { take: true, gain, throwCard: bt.card, reason: `${label(top)} makes ${name}. Then throw ${label(bt.card)}.` };
+  }
+  if (gain > 3) return { take: true, gain, throwCard: bt.card, reason: `${label(top)} builds toward a group. Then throw ${label(bt.card)}.` };
+  return { take: false, gain, reason: `${label(top)} doesn't help much. Pick from the deck.` };
+}
+
+// cards that would complete something, with copies left
+function neededCards(hand, ctx) {
+  const r = analyze(hand, ctx.wild);
+  const map = new Map();
+  for (const p of partials(r.loose, ctx.wild)) for (const k of p.needs) {
+    if (!map.has(k)) map.set(k, { kind: k, left: liveCopies(k, hand, ctx.seen, ctx.decks), for: [] });
+    map.get(k).for.push(label(p.a) + ' ' + label(p.b));
+  }
+  return [...map.values()].sort((a, b) => b.left - a.left);
+}
+
+function parseCard(s) {
+  if (s == null) return null;
+  s = String(s).trim().toUpperCase().replace(/\s+/g, '');
+  if (!s) return null;
+  if (s.includes('JOKER') || s === '🃏') return { rank: 'JOKER', suit: null };
+  const suitMap = { '♠': '♠', 'S': '♠', '♤': '♠', '♥': '♥', 'H': '♥', '♡': '♥', '♦': '♦', 'D': '♦', '♢': '♦', '♣': '♣', 'C': '♣', '♧': '♣' };
+  let suit = null, rest = s;
+  const last = s.slice(-1), first = s[0];
+  if (suitMap[last]) { suit = suitMap[last]; rest = s.slice(0, -1); }
+  else if (suitMap[first] && s.length > 1) { suit = suitMap[first]; rest = s.slice(1); }
+  if (!suit) return null;
+  rest = rest.replace(/[^0-9AJQKT]/g, '');
+  const rmap = { '1': 'A', 'T': '10', '11': 'J', '12': 'Q', '13': 'K', '14': 'A' };
+  const rank = rmap[rest] || rest;
+  if (!RANKS.includes(rank)) return null;
+  return { rank, suit };
+}
+
+if (typeof module !== 'undefined') module.exports = { analyze, evalHand, bestThrow, pickAdvice, neededCards, parseCard, classify, label, wildRankOf };
+
+</script>
+<script>
+/* ===== App ===== */
+const KEY = 'rummyHelper.v1';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+function exampleState() {
+  let id = 1;
+  const mk = s => s.split(' ').map(x => ({ ...parseCard(x), id: id++ }));
+  return {
+    v: 1, example: true, players: 4, decks: 2, joker: { rank: '7', suit: '♦' },
+    hand: mk('A♠ 2♠ 3♠ 5♥ 6♥ 8♥ 9♦ 9♣ 9♥ K♣ K♦ Q♠ 4♣'),
+    pile: mk('J♦ 4♥'),
+    log: [{ who: 2, act: 'threw', card: { rank: 'J', suit: '♦' } }, { who: 3, act: 'threw', card: { rank: '4', suit: '♥' } }],
+    rounds: [{ pts: 20, note: 'First drop' }, { pts: 0, note: 'Won' }],
+    pickedId: null, newId: null, nextId: 100
+  };
+}
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+if (!S || S.v !== 1) S = exampleState();
+let tab = 'hand';
+try { tab = localStorage.getItem(KEY + '.tab') || 'hand'; } catch (e) {}
+let selId = null;
+const undoStack = [];
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function commit(fn) {
+  undoStack.push(JSON.stringify(S)); if (undoStack.length > 40) undoStack.shift();
+  fn(); selId = null; save(); render();
+}
+function undo() { if (!undoStack.length) return; S = JSON.parse(undoStack.pop()); selId = null; save(); render(); }
+const newCard = c => ({ rank: c.rank, suit: c.suit, id: S.nextId++ });
+
+function ctx() {
+  const wild = wildRankOf(S.joker);
+  const seen = {};
+  const add = (c, n) => { const k = c.rank === 'JOKER' ? 'JOKER' : c.rank + c.suit; seen[k] = (seen[k] || 0) + n; };
+  if (S.joker && S.joker.rank !== 'JOKER') add(S.joker, 1);
+  for (const e of S.log) {
+    if (e.act === 'threw') add(e.card, 1);
+    if (e.act === 'took' && e.who === 0) add(e.card, -1);
+  }
+  return { wild, seen, decks: S.decks };
+}
+const pname = i => i === 0 ? 'You' : 'Player ' + (i + 1);
+
+/* ---- card markup ---- */
+function cardHTML(c, o = {}) {
+  const wild = wildRankOf(S.joker);
+  const cls = ['pc', o.sm ? 'sm' : '', RED[c.suit] ? 'red' : '', o.sel ? 'sel' : '', o.sug ? 'sug' : '', o.isNew ? 'new' : '', o.dead ? 'dead' : ''].filter(Boolean).join(' ');
+  const inner = c.rank === 'JOKER'
+    ? '<span class="jk">JOKER</span>'
+    : `<span class="r">${c.rank}</span><span class="s">${c.suit}</span>${c.rank === wild ? '<i class="wb">J</i>' : ''}`;
+  const tag = o.tag || 'button';
+  const attrs = o.id != null ? ` data-id="${o.id}"` : '';
+  const aria = ` aria-label="${c.rank === 'JOKER' ? 'Joker' : c.rank + ' of ' + ({ '♠': 'spades', '♥': 'hearts', '♦': 'diamonds', '♣': 'clubs' })[c.suit]}${c.rank === wild ? ' (wild joker)' : ''}"`;
+  return tag === 'button' ? `<button type="button" class="${cls}"${attrs}${aria}>${inner}</button>` : `<span class="${cls}"${aria} role="img">${inner}</span>`;
+}
+
+const plural = r => ({ A: 'Aces', J: 'Jacks', Q: 'Queens', K: 'Kings' })[r] || r + 's';
+/* ---- header ---- */
+function renderHeader() {
+  const j = S.joker, wild = wildRankOf(j);
+  $('#jokerChip').textContent = !j ? 'No joker set' : (j.rank === 'JOKER' ? 'Joker 🃏 · Aces wild' : `${j.rank}${j.suit} · ${plural(wild)} wild`);
+  $('#undoBtn').disabled = !undoStack.length;
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+}
+
+function render() {
+  renderHeader();
+  const m = $('#main');
+  m.innerHTML = '';
+  const v = document.createElement('section');
+  v.className = 'view';
+  m.appendChild(v);
+  ({ hand: viewHand, tracker: viewTracker, score: viewScore, setup: viewSetup })[tab](v);
+}
+
+/* =================== HAND =================== */
+function trayHTML(title, type, cards, o = {}) {
+  return `<div class="tray ${type}${o.wide ? ' wide' : ''}"><div class="tl">${title}</div><div class="cards">${cards.map(c => cardHTML(c, { id: c.id, sel: c.id === selId, sug: o.sugId === c.id, isNew: c.id === S.newId })).join('')}</div></div>`;
+}
+const TYPE_NAME = { pure: 'Pure sequence', seq: 'Sequence · joker', set: 'Set' };
+
+function viewHand(v) {
+  const c = ctx(), n = S.hand.length;
+  let html = '';
+  if (S.example) html += `<div class="note"><span>This is an example hand. Start a game to enter your own cards.</span><button class="btn sm pri" type="button" data-act="goSetup">Start my game</button></div>`;
+
+  if (n < 13) {
+    html += `<div class="advice"><span class="big">Load your 13 cards</span><small>${n} of 13 entered. Scan a photo, or tap suit then rank.</small></div>`;
+    html += `<div class="row"><button class="btn pri" type="button" data-act="scan" id="scanBtn">📷 Scan my cards</button><button class="btn" type="button" data-act="typeIn">⌨ Enter by hand</button></div>`;
+    html += `<p class="muted" style="margin:0;font-size:13px" id="scanTip">Photo tip: fan the cards so every top-left corner shows, on a plain background, in good light.</p>`;
+    if (n) html += `<div class="trays">${trayHTML('Entered so far', 'loose wide', S.hand)}</div>`;
+    v.innerHTML = html;
+    setupScanButton();
+    return;
+  }
+
+  const r = analyze(S.hand, c.wild);
+  let sugId = null;
+
+  if (n === 13) {
+    const top = S.pile[S.pile.length - 1];
+    const adv = top ? pickAdvice(S.hand, top, c) : null;
+    if (r.valid) html += `<div class="advice declare"><span class="big">Ready to declare!</span><small>All 13 cards are grouped. Pick any card, throw it, and show your hand.</small></div>`;
+    else if (adv) html += `<div class="advice ${adv.take ? '' : 'skip'}"><span class="lab" style="color:inherit;opacity:.8">Top of discard pile</span><span class="big">${adv.take ? 'TAKE IT' : 'SKIP'} · ${label(top)}</span><small>${esc(adv.reason)}</small></div>`;
+    else html += `<div class="advice skip"><span class="big">Your turn: pick a card</span><small>Discard pile is empty or unknown. Pick from the deck.</small></div>`;
+    if (!r.valid && top) html += aiBoxHTML('pick', top);
+    html += `<div class="strip"><div class="stat"><b>${r.points}</b><span>points if someone declares now</span></div><div class="stat"><b>${r.seqCount}${r.hasPure ? '' : '<small style="font-size:14px"> · no pure</small>'}</b><span>sequences (need 2, one pure)</span></div></div>`;
+  } else if (n === 14) {
+    const bt = bestThrow(S.hand, c, S.pickedId);
+    sugId = bt.card.id;
+    html += bt.declare
+      ? `<div class="advice declare"><span class="big">Ready to declare!</span><small>${esc(bt.reason)}</small></div>`
+      : `<div class="advice"><span class="lab" style="color:inherit;opacity:.8">Best card to throw</span><span class="big">Throw ${label(bt.card)}</span><small>${esc(bt.reason)} After it you'd hold ${bt.eval.r.points} pts.</small></div>`;
+    if (!bt.declare) html += aiBoxHTML('throw', bt.card);
+  } else {
+    html += `<div class="advice skip"><span class="big">${n} cards is too many</span><small>Tap a wrong card and remove it, or use Undo.</small></div>`;
+  }
+
+  html += '<div class="trays">';
+  for (const g of r.groups) html += trayHTML(TYPE_NAME[g.type], g.type, g.cards, { sugId });
+  if (r.loose.length) html += trayHTML(`Loose · ${r.loose.reduce((s, x) => s + cardPts(x, c.wild), 0)} pts`, 'loose', r.loose, { sugId });
+  html += '</div>';
+  if (r.rule === 'noPure' && n === 13) html += `<p class="muted" style="margin:0;font-size:13px">No pure sequence yet, so every card counts. Build one first.</p>`;
+  if (r.rule === 'needSecondSeq' && n === 13) html += `<p class="muted" style="margin:0;font-size:13px">You have a pure sequence. You still need a second sequence before sets count.</p>`;
+
+  // selected card actions
+  const sel = S.hand.find(x => x.id === selId);
+  if (sel) {
+    html += `<div class="row">`;
+    if (n === 14) html += `<button class="btn hot" type="button" data-act="throw">Throw ${label(sel)}</button>`;
+    html += `<button class="btn" type="button" data-act="fix">Fix ${label(sel)}</button><button class="btn" type="button" data-act="remove">Remove</button></div>`;
+  } else if (n === 14) {
+    html += `<div class="row"><button class="btn hot" type="button" data-act="throwSug">Throw ${label(S.hand.find(x => x.id === sugId))}</button></div><p class="muted" style="margin:0;font-size:13px">Threw something else? Tap that card first.</p>`;
+  }
+
+  if (n === 13) {
+    const top = S.pile[S.pile.length - 1];
+    html += `<div class="row"><button class="btn pri" type="button" data-act="drawDeck">I picked from DECK</button><button class="btn" type="button" data-act="drawPile">I picked from DISCARD${top ? ' · ' + label(top) : ''}</button></div>`;
+    html += `<div class="panel"><div class="pile"><span class="lab" style="flex:1">Discard pile top</span>${top ? cardHTML(top, { tag: 'span', sm: true }) : '<span class="muted">empty</span>'}<button class="btn sm" type="button" data-act="setTop">Set card</button></div>
+      <span class="lab">Other players</span><div class="opps">${opponentsHTML()}</div></div>`;
+  }
+  v.innerHTML = html;
+}
+
+function opponentsHTML() {
+  let h = '';
+  for (let i = 1; i < S.players; i++) {
+    h += `<div class="opp"><span class="nm">${pname(i)}</span><button class="btn sm" type="button" data-act="oppThrew" data-p="${i}">threw…</button><button class="btn sm" type="button" data-act="oppTook" data-p="${i}" ${S.pile.length ? '' : 'disabled'}>took discard</button></div>`;
+  }
+  return h;
+}
+
+/* =================== TRACKER =================== */
+function viewTracker(v) {
+  const c = ctx();
+  let html = `<h2>Tracker</h2>`;
+  if (S.hand.length >= 13) {
+    const need = neededCards(S.hand.length === 14 ? S.hand.filter(x => x.id !== bestThrow(S.hand, c, S.pickedId).card.id) : S.hand, c);
+    html += `<div class="panel"><h3>Cards you're waiting for</h3>`;
+    html += need.length
+      ? `<div class="needs">${need.map(nd => { const card = parseCard(nd.kind); return `<div class="need">${cardHTML(card, { tag: 'span', sm: true, dead: !nd.left })}<div><b>${nd.left} left</b><div class="muted" style="font-size:12px">for ${esc(nd.for.join(', '))}</div></div></div>`; }).join('')}</div>`
+      : `<p class="muted" style="margin:0">No near-groups among your loose cards right now. Any joker helps.</p>`;
+    html += `</div>`;
+  }
+  // copies grid
+  html += `<div class="panel"><h3>Copies still out there</h3><p class="muted" style="margin:0;font-size:13px">${S.decks} decks = ${S.decks} of each card. Counts drop as cards are thrown or sit in your hand.</p><div class="grid"><table><thead><tr><th></th>${RANKS.map(r => `<th>${r}</th>`).join('')}</tr></thead><tbody>`;
+  for (const s of SUITS) {
+    html += `<tr><th style="color:${RED[s] ? 'var(--card-red)' : 'inherit'}">${s}</th>`;
+    for (const r of RANKS) {
+      const k = r + s, left = liveCopies(k, S.hand, c.seen, S.decks);
+      html += `<td><span class="${left >= 2 ? 'l2' : left === 1 ? 'l1' : 'l0'}">${left}</span></td>`;
+    }
+    html += `</tr>`;
+  }
+  html += `</tbody></table></div></div>`;
+  // opponents
+  html += `<div class="panel"><h3>What others are doing</h3>`;
+  for (let i = 1; i < S.players; i++) {
+    const took = S.log.filter(e => e.who === i && e.act === 'took').map(e => e.card);
+    const threw = S.log.filter(e => e.who === i && e.act === 'threw').map(e => e.card);
+    html += `<div style="display:flex;flex-direction:column;gap:4px"><b>${pname(i)}</b>
+      <div class="opp"><span class="muted" style="min-width:72px;font-size:13px">Collecting</span>${took.length ? took.map(x => cardHTML(x, { tag: 'span', sm: true })).join('') : '<span class="muted" style="font-size:13px">nothing yet</span>'}</div>
+      <div class="opp"><span class="muted" style="min-width:72px;font-size:13px">Threw</span>${threw.length ? threw.map(x => cardHTML(x, { tag: 'span', sm: true })).join('') : '<span class="muted" style="font-size:13px">nothing yet</span>'}</div></div>`;
+  }
+  html += `<div class="opps">${opponentsHTML()}</div></div>`;
+  // log
+  const words = { threw: 'threw', took: 'took from discard', deck: 'picked from deck' };
+  html += `<div class="panel"><h3>Move log</h3><div class="loglist">${S.log.length ? [...S.log].reverse().slice(0, 40).map(e => `<div>${cardHTML(e.card, { tag: 'span', sm: true })}<span>${pname(e.who)} ${words[e.act]}</span></div>`).join('') : '<span class="muted">No moves yet.</span>'}</div></div>`;
+  v.innerHTML = html;
+}
+
+/* =================== SCORE =================== */
+function viewScore(v) {
+  const c = ctx();
+  const total = S.rounds.reduce((s, r) => s + r.pts, 0);
+  const cur = S.hand.length >= 13 ? analyze(S.hand.length === 14 ? S.hand.slice(0, 13) : S.hand, c.wild).points : null;
+  let html = `<h2>Score</h2><div class="strip"><div class="stat"><b>${total}</b><span>your running total</span></div><div class="stat"><b>${S.rounds.length}</b><span>rounds played</span></div></div>`;
+  html += `<div class="panel"><h3>Add this round</h3><label class="lab" for="roundPts">Points you got (lower is better)</label><input class="numin" id="roundPts" type="number" inputmode="numeric" min="0" max="80" placeholder="0">
+    <div class="row">
+      <button class="btn sm" type="button" data-act="quickPts" data-v="0" data-n="Won">Won · 0</button>
+      <button class="btn sm" type="button" data-act="quickPts" data-v="20" data-n="First drop">First drop · 20</button>
+      <button class="btn sm" type="button" data-act="quickPts" data-v="40" data-n="Middle drop">Middle drop · 40</button>
+      <button class="btn sm" type="button" data-act="quickPts" data-v="80" data-n="Full count">Full count · 80</button>
+      ${cur != null ? `<button class="btn sm" type="button" data-act="quickPts" data-v="${cur}" data-n="Hand count">My hand · ${cur}</button>` : ''}
+    </div>
+    <button class="btn pri" type="button" data-act="addRound">Save round</button></div>`;
+  html += `<div class="panel"><h3>Rounds</h3>${S.rounds.length ? `<table class="rounds"><thead><tr><th>#</th><th>Result</th><th>Points</th></tr></thead><tbody>${S.rounds.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.note || '')}</td><td>${r.pts}</td></tr>`).join('')}<tr><th></th><th>Total</th><th>${total}</th></tr></tbody></table>` : '<p class="muted" style="margin:0">No rounds yet.</p>'}
+    <div class="row"><button class="btn" type="button" data-act="nextRound">Next round (new joker)</button></div></div>`;
+  v.innerHTML = html;
+}
+
+/* =================== SETUP =================== */
+let setupDraft = null;
+function viewSetup(v) {
+  if (!setupDraft) setupDraft = { players: S.players, decks: S.decks, joker: S.joker ? { ...S.joker } : null, suit: S.joker && S.joker.suit };
+  const d = setupDraft;
+  let html = `<h2>Game setup</h2>
+  <div class="panel"><span class="lab">Players</span><div class="stepper"><button type="button" data-act="pl" data-d="-1" aria-label="Fewer players">−</button><b>${d.players}</b><button type="button" data-act="pl" data-d="1" aria-label="More players">+</button><span class="muted">2 to 6 players</span></div>
+  <span class="lab">Decks</span><div class="stepper"><button type="button" data-act="dk" data-d="-1" aria-label="Fewer decks">−</button><b>${d.decks}</b><button type="button" data-act="dk" data-d="1" aria-label="More decks">+</button><span class="muted">usually 2</span></div></div>
+  <div class="panel"><span class="lab">Joker card (the card under the deck)</span>
+  <div class="pile">${d.joker ? cardHTML(d.joker, { tag: 'span' }) : '<span class="muted">Not chosen</span>'}<span>${d.joker ? (d.joker.rank === 'JOKER' ? 'Printed joker: all Aces are wild.' : `All ${plural(d.joker.rank)} are wild.`) : 'Tap a suit, then a rank.'}</span></div>
+  ${keypadHTML(d.suit, false)}</div>
+  <div class="row"><button class="btn pri" type="button" data-act="startRound" ${d.joker ? '' : 'disabled'}>Start game</button></div>
+  <p class="muted" style="margin:0;font-size:13px">Start game clears your hand and the discard pile. Scores stay until you clear them.</p>
+  <div class="row"><button class="btn sm" type="button" data-act="clearScores">Clear all scores</button></div>
+  <div class="panel"><label class="lab" for="aiPass">AI passcode (only on your own website)</label>
+  <input class="numin" id="aiPass" type="password" autocomplete="off" style="font-family:var(--body);font-size:16px" value="${esc(getPass())}" placeholder="The passcode you set in Vercel">
+  <p class="muted" style="margin:0;font-size:13px">On claude.ai you don't need this. On your Vercel site, Ask Claude and photo scan need the same passcode you saved there as RUMMY_PASSCODE. It stays on this phone.</p></div>`;
+  v.innerHTML = html;
+  const pi = v.querySelector('#aiPass');
+  pi.addEventListener('input', () => { try { localStorage.setItem(KEY + '.pass', pi.value.trim()); } catch (e) {} });
+}
+
+function keypadHTML(suit, showLeft) {
+  const c = showLeft ? ctx() : null;
+  let h = `<div class="suits">${SUITS.map(s => `<button type="button" class="key ${RED[s] ? 'red' : ''} ${suit === s ? 'on' : ''}" data-suit="${s}" aria-pressed="${suit === s}">${s}</button>`).join('')}<button type="button" class="key jkey" data-joker="1">🃏 Joker</button></div>`;
+  h += `<div class="ranks">${RANKS.map(r => {
+    let left = '';
+    if (showLeft && suit) { const n = liveCopies(r + suit, S.hand, c.seen, S.decks); left = `<span class="left">${n}</span>`; }
+    const gone = showLeft && suit && liveCopies(r + suit, S.hand, c.seen, S.decks) === 0;
+    return `<button type="button" class="key ${suit && RED[suit] ? 'red' : ''} ${gone ? 'gone' : ''}" data-rank="${r}" ${suit ? '' : 'disabled'}>${r}${left}</button>`;
+  }).join('')}</div>`;
+  return h;
+}
+
+/* =================== SHEETS =================== */
+let sheet = null; // {title, multi, onPick, suit, sub}
+function openKeypad(o) { sheet = { kind: 'keypad', suit: o.suit || null, ...o }; renderSheet(); }
+function closeSheet() { sheet = null; renderSheet(); }
+function renderSheet() {
+  const root = $('#sheetRoot');
+  if (!sheet) { root.innerHTML = ''; return; }
+  let body = '';
+  if (sheet.kind === 'keypad') {
+    body = `<div class="sheethead"><h3>${esc(sheet.title)}</h3><button class="btn sm" type="button" data-sact="close">${sheet.multi ? 'Done' : 'Cancel'}</button></div>`;
+    if (sheet.sub) body += `<p class="muted" style="margin:0;font-size:13px">${esc(sheet.sub())}</p>`;
+    if (sheet.multi) body += `<div class="entered">${S.hand.map(c => cardHTML(c, { tag: 'span', sm: true })).join('') || '<span class="muted">No cards yet</span>'}</div><div class="row"><button class="btn sm" type="button" data-sact="backspace" ${S.hand.length ? '' : 'disabled'}>⌫ Remove last</button></div>`;
+    body += keypadHTML(sheet.suit, true);
+    body += `<p class="muted" style="margin:0;font-size:12px">Small number = copies still out there.</p>`;
+  } else if (sheet.kind === 'scanning') {
+    body = `<div class="sheethead"><h3>Reading your cards…</h3><button class="btn sm" type="button" data-sact="stopScan">Stop</button></div><p class="muted" style="margin:0">Claude is looking at the photo. This takes about 10–40 seconds.</p>`;
+  } else if (sheet.kind === 'confirm') {
+    const d = sheet.draft;
+    body = `<div class="sheethead"><h3>Check the ${d.length} cards found</h3><button class="btn sm" type="button" data-sact="close">Cancel</button></div>
+      <p class="muted" style="margin:0;font-size:13px">Cameras misread cards sometimes. Tap any wrong card to fix or remove it.${d.length !== 13 ? ` <b style="color:var(--warn)">You need 13; this shows ${d.length}.</b>` : ''}</p>
+      <div class="entered">${d.map((c, i) => cardHTML(c, { id: 'd' + i, sel: sheet.pick === i })).join('')}</div>`;
+    if (sheet.pick != null) body += `<div class="row"><button class="btn sm" type="button" data-sact="dFix">Fix ${label(d[sheet.pick])}</button><button class="btn sm" type="button" data-sact="dDel">Remove</button></div>`;
+    body += `<div class="row"><button class="btn sm" type="button" data-sact="dAdd">+ Add a missed card</button></div>
+      <button class="btn pri" type="button" data-sact="dOk" ${d.length && d.length <= 13 ? '' : 'disabled'}>${d.length === 13 ? 'Looks right · use these 13' : d.length < 13 ? `Use these ${d.length}, type the rest` : 'Remove extra cards first'}</button>`;
+  } else if (sheet.kind === 'msg') {
+    body = `<div class="sheethead"><h3>${esc(sheet.title)}</h3><button class="btn sm" type="button" data-sact="close">OK</button></div><p style="margin:0">${esc(sheet.text)}</p>`;
+  }
+  root.innerHTML = `<div class="scrim" data-sact="scrim"></div><div class="sheet" role="dialog" aria-modal="true"><div class="wrap">${body}</div></div>`;
+}
+
+/* ---- events ---- */
+document.querySelector('nav.tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  tab = b.dataset.tab; selId = null; if (tab !== 'setup') setupDraft = null;
+  try { localStorage.setItem(KEY + '.tab', tab); } catch (err) {}
+  render(); window.scrollTo(0, 0);
+});
+$('#undoBtn').addEventListener('click', undo);
+
+const armed = new Map();
+function arm(btn, key, text) { // two-tap confirm
+  if (armed.get(key)) { armed.delete(key); return true; }
+  armed.set(key, true); btn.classList.add('armed'); btn.textContent = text;
+  setTimeout(() => { if (armed.get(key)) { armed.delete(key); render(); } }, 3000);
+  return false;
+}
+
+$('#main').addEventListener('click', e => {
+  const cardBtn = e.target.closest('.pc[data-id]');
+  if (cardBtn && tab === 'hand') { const id = +cardBtn.dataset.id; selId = selId === id ? null : id; render(); return; }
+  const k = e.target.closest('.key');
+  if (k && tab === 'setup') {
+    const d = setupDraft;
+    if (k.dataset.joker) { d.joker = { rank: 'JOKER', suit: null }; d.suit = null; }
+    else if (k.dataset.suit) d.suit = k.dataset.suit;
+    else if (k.dataset.rank && d.suit) d.joker = { rank: k.dataset.rank, suit: d.suit };
+    render(); return;
+  }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act;
+  const c = ctx();
+  switch (act) {
+    case 'goSetup': tab = 'setup'; render(); break;
+    case 'typeIn': openKeypad({ title: 'Enter your cards', multi: true, sub: () => `${S.hand.length} of 13 · tap suit, then rank. The suit stays picked.`, onPick: card => {
+      commit(() => { S.hand.push(newCard(card)); S.example = false; });
+      if (S.hand.length >= 13) closeSheet(); else renderSheet();
+    } }); break;
+    case 'scan': $('#photoIn').value = ''; $('#photoIn').click(); break;
+    case 'drawDeck': openKeypad({ title: 'Which card did you pick from the deck?', onPick: card => {
+      closeSheet(); commit(() => { const nc = newCard(card); S.hand.push(nc); S.newId = nc.id; S.pickedId = null; S.log.push({ who: 0, act: 'deck', card }); });
+    } }); break;
+    case 'drawPile': {
+      const top = S.pile[S.pile.length - 1];
+      const take = card => commit(() => { const nc = newCard(card); S.hand.push(nc); S.newId = nc.id; S.pickedId = nc.id; if (S.pile.length) S.pile.pop(); S.log.push({ who: 0, act: 'took', card }); });
+      if (top) take(top); else openKeypad({ title: 'Which card did you take from the discard pile?', onPick: card => { closeSheet(); take(card); } });
+      break;
+    }
+    case 'setTop': openKeypad({ title: 'Card on top of the discard pile', onPick: card => { closeSheet(); commit(() => { S.pile.push(card); S.log.push({ who: -1, act: 'threw', card }); }); } }); break;
+    case 'oppThrew': { const p = +b.dataset.p; openKeypad({ title: `${pname(p)} threw…`, onPick: card => { closeSheet(); commit(() => { S.pile.push(card); S.log.push({ who: p, act: 'threw', card }); }); } }); break; }
+    case 'oppTook': { const p = +b.dataset.p; commit(() => { const card = S.pile.pop(); if (card) S.log.push({ who: p, act: 'took', card }); }); break; }
+    case 'askAI': askAI(b.dataset.kind); break;
+    case 'autoAI': commit(() => { S.autoAI = !S.autoAI; }); break;
+    case 'throwSug': case 'throw': case 'throwId': {
+      const id = act === 'throw' ? selId : act === 'throwId' ? +b.dataset.id : bestThrow(S.hand, c, S.pickedId).card.id;
+      const card = S.hand.find(x => x.id === id);
+      if (act === 'throw' && id === S.pickedId && !arm(b, 'thr', 'You just took this from the discard pile. Tap again to throw it anyway')) return;
+      commit(() => { S.hand = S.hand.filter(x => x.id !== id); const t = { rank: card.rank, suit: card.suit }; S.pile.push(t); S.log.push({ who: 0, act: 'threw', card: t }); S.pickedId = null; S.newId = null; });
+      break;
+    }
+    case 'fix': { const id = selId; openKeypad({ title: `Replace ${label(S.hand.find(x => x.id === id))} with…`, onPick: card => { closeSheet(); commit(() => { const h = S.hand.find(x => x.id === id); h.rank = card.rank; h.suit = card.suit; }); } }); break; }
+    case 'remove': { const id = selId; commit(() => { S.hand = S.hand.filter(x => x.id !== id); }); break; }
+    case 'quickPts': $('#roundPts').value = b.dataset.v; $('#roundPts').dataset.note = b.dataset.n; break;
+    case 'addRound': {
+      const inp = $('#roundPts'); const v = Math.max(0, Math.min(80, Math.round(+inp.value)));
+      if (inp.value === '' || isNaN(v)) { inp.focus(); return; }
+      commit(() => { S.rounds.push({ pts: v, note: inp.dataset.note || 'Round' }); });
+      break;
+    }
+    case 'nextRound': setupDraft = null; tab = 'setup'; render(); break;
+    case 'pl': setupDraft.players = Math.max(2, Math.min(6, setupDraft.players + +b.dataset.d)); render(); break;
+    case 'dk': setupDraft.decks = Math.max(1, Math.min(3, setupDraft.decks + +b.dataset.d)); render(); break;
+    case 'startRound': {
+      const d = setupDraft;
+      if (S.hand.length && !S.example && !arm(b, 'start', 'Tap again: this clears your current hand')) return;
+      commit(() => {
+        if (S.example) { S.rounds = []; }
+        Object.assign(S, { example: false, players: d.players, decks: d.decks, joker: d.joker, hand: [], pile: [], log: [], pickedId: null, newId: null });
+      });
+      setupDraft = null; tab = 'hand'; render(); window.scrollTo(0, 0);
+      break;
+    }
+    case 'clearScores': if (!arm(b, 'clr', 'Tap again to clear all scores')) return; commit(() => { S.rounds = []; }); break;
+  }
+});
+
+$('#sheetRoot').addEventListener('click', e => {
+  if (!sheet) return;
+  const s = e.target.closest('[data-sact]');
+  if (s) {
+    const a = s.dataset.sact;
+    if (a === 'close' || a === 'scrim') {
+      if (sheet.kind === 'scanning') stopScan();
+      if (sheet.back) { sheet = sheet.back; renderSheet(); return; }
+      closeSheet(); return;
+    }
+    if (a === 'backspace') { commit(() => { S.hand.pop(); }); renderSheet(); return; }
+    if (a === 'stopScan') { stopScan(); closeSheet(); return; }
+    if (a === 'dDel') { sheet.draft.splice(sheet.pick, 1); sheet.pick = null; renderSheet(); return; }
+    if (a === 'dFix' || a === 'dAdd') {
+      const keep = sheet, idx = a === 'dFix' ? sheet.pick : null;
+      openKeypad({ title: idx != null ? `Replace ${label(keep.draft[idx])} with…` : 'Add the missed card', onPick: card => {
+        if (idx != null) keep.draft[idx] = card; else keep.draft.push(card);
+        keep.pick = null; sheet = keep; renderSheet();
+      } });
+      sheet.back = keep; return;
+    }
+    if (a === 'dOk') {
+      const d = sheet.draft; closeSheet();
+      commit(() => { S.hand = d.map(newCard); S.example = false; S.pickedId = null; S.newId = null; });
+      return;
+    }
+  }
+  if (sheet.kind === 'confirm') {
+    const p = e.target.closest('.pc[data-id]');
+    if (p) { const i = +p.dataset.id.slice(1); sheet.pick = sheet.pick === i ? null : i; renderSheet(); }
+    return;
+  }
+  if (sheet.kind !== 'keypad') return;
+  const k = e.target.closest('.key'); if (!k) return;
+  if (k.dataset.suit) { sheet.suit = k.dataset.suit; renderSheet(); return; }
+  if (k.dataset.joker) { sheet.onPick({ rank: 'JOKER', suit: null }); return; }
+  if (k.dataset.rank && sheet.suit) sheet.onPick({ rank: k.dataset.rank, suit: sheet.suit });
+});
+
+/* ---- photo scan through Claude ---- */
+let samplerP = (window.claude && claude.use) ? claude.use('sample').catch(() => null) : Promise.resolve(null);
+let scanCtl = null, canScan = null, canAI = null;
+
+/* ---- one way to ask Claude: claude.ai (sample) or your own website's /api/rummy-claude ---- */
+const API_URL = '/api/rummy-claude';
+const AI_ERRORS = {
+  rate_limited: 'Too many questions right now. Wait a minute, then try again.',
+  invalid_json: 'Claude answered in an unexpected way. Try again.',
+  bad_pass: 'Wrong or missing AI passcode. Enter it in Setup, then try again.',
+  no_server: 'Could not reach the AI server on this website. Check the Vercel setup.',
+  server_key: 'The website\'s Anthropic API key is missing or wrong. Fix it in Vercel settings.',
+  refused: 'Claude declined to answer this one. Try again.',
+  image_rejected: 'That photo could not be used. Take a new one (JPEG or PNG).'
+};
+function getPass() { try { return localStorage.getItem(KEY + '.pass') || ''; } catch (e) { return ''; } }
+async function toJpegB64(file) {
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) throw { code: 'image_rejected' };
+  const sc = Math.min(1, 1568 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', 0.85).split(',')[1];
+}
+function looseJSON(t) {
+  try { return JSON.parse(t); } catch (e) {}
+  const a = t.search(/[\[{]/), b = Math.max(t.lastIndexOf(']'), t.lastIndexOf('}'));
+  if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) {} }
+  throw { code: 'invalid_json' };
+}
+async function aiJSON(prompt, o = {}) {
+  const s = await samplerP;
+  if (s) {
+    const opts = o.image ? { images: [o.image] } : { modelTier: 'default' };
+    if (o.signal) opts.signal = o.signal;
+    return s.json(prompt, opts);
+  }
+  const body = { prompt };
+  if (o.image) body.image = await toJpegB64(o.image);
+  let r;
+  try {
+    r = await fetch(API_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rummy-pass': getPass() }, body: JSON.stringify(body), signal: o.signal });
+  } catch (e) { throw { code: e && e.name === 'AbortError' ? 'cancelled' : 'no_server' }; }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw { code: r.status === 401 ? 'bad_pass' : r.status === 404 ? 'no_server' : r.status === 429 ? 'rate_limited' : (j.error || 'upstream_error') };
+  return looseJSON(j.text || '');
+}
+
+/* ---- Ask Claude: what to throw / take or skip ---- */
+let ai = { sig: null, status: null, data: null, msg: '' };
+const aiLabel = c => c.rank === 'JOKER' ? 'JOKER' : c.rank + c.suit;
+function aiSig(kind) {
+  const top = S.pile[S.pile.length - 1];
+  return kind + '|' + S.hand.map(x => x.id + aiLabel(x)).join(',') + '|' + (top ? aiLabel(top) : '') + '|' + S.log.length;
+}
+function aiBoxHTML(kind, card) {
+  if (canAI === false) return '';
+  const sig = aiSig(kind);
+  if (S.autoAI && canAI && ai.sig !== sig) setTimeout(() => askAI(kind), 0);
+  const auto = `<label class="autoai"><input type="checkbox" id="autoAI" data-act="autoAI" ${S.autoAI ? 'checked' : ''}> Ask Claude every turn</label>`;
+  const ask = kind === 'throw' ? 'Ask Claude what to throw' : `Ask Claude: take ${label(card)}?`;
+  if (ai.sig !== sig || !ai.status) {
+    return `<div class="aibox"><div class="row"><button class="btn" type="button" data-act="askAI" data-kind="${kind}" ${canAI ? '' : 'disabled'}>✦ ${ask}</button></div>${auto}</div>`;
+  }
+  if (ai.status === 'loading') return `<div class="aibox"><span class="lab">Claude</span><span>Thinking about your hand… (10–40 seconds)</span></div>`;
+  if (ai.status === 'error') return `<div class="aibox"><span class="lab">Claude</span><span>${esc(ai.msg)}</span><div class="row"><button class="btn sm" type="button" data-act="askAI" data-kind="${kind}">Try again</button></div></div>`;
+  const d = ai.data;
+  let h = `<div class="aibox"><span class="lab">Claude says</span>`;
+  if (kind === 'throw') {
+    const tc = S.hand.find(x => aiLabel(x) === d.throwLabel && x.id !== S.pickedId);
+    h += `<span class="aibig">Throw ${tc ? label(tc) : esc(d.throwLabel)}</span><span>${esc(d.reason || '')}</span>`;
+    if (d.watch && d.watch.length) h += `<span class="muted" style="font-size:13px">Hope to pick: ${esc(d.watch.join(', '))}</span>`;
+    if (tc) h += `<div class="row"><button class="btn hot sm" type="button" data-act="throwId" data-id="${tc.id}">Throw ${label(tc)} (Claude's pick)</button></div>`;
+  } else {
+    h += `<span class="aibig">${d.take ? 'TAKE IT' : 'SKIP'} · ${label(card)}</span><span>${esc(d.reason || '')}</span>`;
+    if (d.take && d.then_throw) h += `<span class="muted" style="font-size:13px">Then throw: ${esc(d.then_throw)}</span>`;
+  }
+  return h + auto + `</div>`;
+}
+function aiPrompt(kind) {
+  const c = ctx(), wild = c.wild;
+  const L = arr => arr.map(aiLabel).join(' ') || 'none';
+  const top = S.pile[S.pile.length - 1];
+  const hand13 = kind === 'throw' ? S.hand : S.hand;
+  const r = analyze(hand13, wild);
+  const lines = [];
+  lines.push(`You are an expert 13-card Indian rummy coach. Game: ${S.players} players, ${S.decks} decks (so ${S.decks} copies of every card).`);
+  lines.push(`Wild joker: every ${wild} (any suit) is a joker, and printed jokers (JOKER) are jokers too.`);
+  lines.push('Rules: to declare, all 13 cards must be in groups of 3 or more, with at least 2 sequences and at least 1 pure sequence (no joker standing in for a card). A sequence is 3+ consecutive cards of one suit; Ace can be low (A-2-3) or high (Q-K-A) but no wrap (K-A-2). A set is 3 or 4 cards of the same rank, all different suits. Points if someone else declares: A, K, Q, J = 10, number cards = face value, jokers = 0, max 80; with no pure sequence all cards count.');
+  lines.push(`My hand (${S.hand.length} cards): ${L(S.hand)}`);
+  lines.push(`A helper program grouped it as: ${r.groups.map(g => g.type + ' [' + L(g.cards) + ']').join(', ') || 'no groups'}; loose: ${L(r.loose)}.`);
+  lines.push(`Discard pile, oldest to newest: ${L(S.pile)}`);
+  for (let i = 1; i < S.players; i++) {
+    const took = S.log.filter(e => e.who === i && e.act === 'took').map(e => e.card);
+    const threw = S.log.filter(e => e.who === i && e.act === 'threw').map(e => e.card);
+    lines.push(`${pname(i)} took from discard: ${L(took)}; threw: ${L(threw)}.`);
+  }
+  if (S.joker && S.joker.rank !== 'JOKER') lines.push(`The face-up joker card ${aiLabel(S.joker)} is out of play.`);
+  const need = neededCards(kind === 'throw' ? S.hand : S.hand, c);
+  if (need.length) lines.push(`Copies still unseen of cards that would complete my near-groups: ${need.map(n => n.kind + '=' + n.left).join(', ')}.`);
+  if (kind === 'throw') {
+    const bt = bestThrow(S.hand, c, S.pickedId);
+    const picked = S.hand.find(x => x.id === S.pickedId);
+    if (picked) lines.push(`I just took ${aiLabel(picked)} from the discard pile, so I may NOT throw it this turn.`);
+    lines.push(`The helper program suggests throwing ${aiLabel(bt.card)}. You may disagree.`);
+    lines.push('I hold 14 cards and must throw exactly one card from my hand. Choose the best one: keep pure-sequence chances first, keep jokers, drop high loose cards, avoid throwing cards an opponent seems to be collecting, and prefer keeping cards whose needed cards still have copies left.');
+    lines.push('Reply with ONLY JSON: {"throw":"9♣","reason":"one or two short, plain sentences","watch":["cards I should hope to pick"]}. Use card names exactly as written in my hand (e.g. 10♥, K♠, JOKER).');
+  } else {
+    const adv = pickAdvice(S.hand, top, c);
+    lines.push(`It is my turn to pick. The top of the discard pile is ${aiLabel(top)}. The helper program says ${adv.take ? 'take it' : 'skip it'}. You may disagree.`);
+    lines.push('Should I take that card, or draw unknown from the deck? Remember a card I take from the discard pile cannot be thrown back this turn, and taking it shows opponents what I collect.');
+    lines.push('Reply with ONLY JSON: {"take":true,"then_throw":"card I should then throw, or null","reason":"one or two short, plain sentences"}.');
+  }
+  return lines.join('\n');
+}
+async function askAI(kind) {
+  const sig = aiSig(kind);
+  if (ai.sig === sig && ai.status === 'loading') return;
+  ai = { sig, status: 'loading', data: null, msg: '' };
+  render();
+  try {
+    const d = await aiJSON(aiPrompt(kind));
+    if (ai.sig !== sig) return; // hand changed meanwhile
+    if (kind === 'throw') {
+      const p = parseCard(d && d.throw);
+      if (!p) throw { code: 'invalid_json' };
+      d.throwLabel = aiLabel(p);
+    } else if (!d || typeof d.take !== 'boolean') throw { code: 'invalid_json' };
+    ai = { sig, status: 'done', data: d, msg: '' };
+  } catch (err) {
+    if (ai.sig !== sig) return;
+    const code = err && err.code;
+    if (code === 'not_granted' || code === 'sampling_disabled') { canAI = false; ai = { sig: null }; S.autoAI = false; save(); render(); return; }
+    ai = { sig, status: 'error', data: null, msg: AI_ERRORS[code] || 'Could not reach Claude. Try again.' };
+  }
+  if (tab === 'hand') render();
+}
+samplerP.then(async s => {
+  canAI = true;
+  if (tab === 'hand' && S.hand.length >= 13) render();
+  if (!s) { canScan = true; }
+  else { const lim = await s.limits().catch(() => null); canScan = !!(lim && lim.images); if (lim && lim.images) $('#photoIn').accept = lim.images.mediaTypes.join(','); }
+  if (tab === 'hand' && S.hand.length < 13) setupScanButton();
+});
+function setupScanButton() {
+  const b = $('#scanBtn'); if (!b) return;
+  if (canScan === false) { b.disabled = true; b.textContent = '📷 Scan unavailable here'; const t = $('#scanTip'); if (t) t.textContent = 'Photo scan works when this page is open on claude.ai with Claude allowed. Enter by hand for now.'; }
+}
+function stopScan() { if (scanCtl) scanCtl.abort(); scanCtl = null; }
+$('#photoIn').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  scanCtl = new AbortController();
+  sheet = { kind: 'scanning' }; renderSheet();
+  const prompt = 'This photo shows a player\'s hand of playing cards for 13-card Indian rummy (two decks are used, so the same card can appear twice). ' +
+    'Read each card from its corner index (rank and suit). Reply with ONLY a JSON array of strings, one per physical card, left to right, like ["K♠","10♥","7♦","JOKER"]. ' +
+    'Ranks: A,2,3,4,5,6,7,8,9,10,J,Q,K. Suits: ♠ ♥ ♦ ♣. A printed joker card is "JOKER". Expect about 13 cards. Do not guess cards you cannot see.';
+  try {
+    const arr = await aiJSON(prompt, { image: f, signal: scanCtl.signal });
+    scanCtl = null;
+    const cards = (Array.isArray(arr) ? arr : []).map(parseCard).filter(Boolean);
+    if (!cards.length) { sheet = { kind: 'msg', title: 'No cards found', text: 'Claude could not read any cards. Try again with the corners showing, or enter them by hand.' }; renderSheet(); return; }
+    sheet = { kind: 'confirm', draft: cards.slice(0, 20), pick: null }; renderSheet();
+  } catch (err) {
+    scanCtl = null;
+    const code = err && err.code;
+    if (code === 'cancelled') return;
+    const msg = {
+      not_granted: 'Claude was not allowed for this page. Enter your cards by hand.',
+      rate_limited: 'Too many scans right now. Wait a minute and try again.',
+      image_rejected: 'That photo could not be used. Take a new one (JPEG or PNG).',
+      invalid_json: 'Claude answered in an unexpected way. Try the scan again.',
+      images_unavailable: 'Photo scan is not available in this view. Enter your cards by hand.'
+    }[code] || AI_ERRORS[code] || 'The scan failed. Try again, or enter your cards by hand.';
+    if (code === 'not_granted' || code === 'images_unavailable') canScan = false;
+    sheet = { kind: 'msg', title: 'Scan did not work', text: msg }; renderSheet();
+  }
+});
+
+render();
+</script>
+
+</body></html>
