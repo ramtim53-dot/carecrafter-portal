@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Property Owner Search</title>
+<style>
+  body{margin:0;font-family:Arial,sans-serif;background:#0f1626;color:#e8ecf4}
+  main{max-width:640px;margin:0 auto;padding:24px 16px}
+  h1{font-size:22px;margin:0 0 4px}
+  p,li{font-size:14px;line-height:1.5;color:#b9c2d6}
+  .box{background:#18223a;border:1px solid #2a3857;border-radius:10px;padding:16px;margin-top:14px}
+  .box h2{font-size:16px;margin:0 0 6px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  input{flex:1;min-width:130px;padding:10px;border-radius:7px;border:1px solid #3a4a70;background:#0f1626;color:#fff;font-size:15px}
+  button{margin-top:10px;padding:10px 14px;border:0;border-radius:7px;background:#2f6fed;color:#fff;font-size:14px;font-weight:bold;cursor:pointer}
+  #msg{color:#69f0ae;min-height:18px;margin:8px 0 0;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>🔎 Property Owner Search</h1>
+  <p>Allegheny County (Pittsburgh). Type a name, then choose where to search. The name is copied, so you can paste it into the search box on that site.</p>
+
+  <div class="box">
+    <div class="row">
+      <input id="last" placeholder="Last name (or business name)">
+      <input id="first" placeholder="First name (optional)">
+    </div>
+    <p id="msg"></p>
+  </div>
+
+  <div class="box">
+    <h2>1. Deeds by name (free search)</h2>
+    <p>County Recorder of Deeds. Shows deeds and mortgages recorded under a name. Searching the index is free; viewing page images costs money. A deed under a name does not prove they still own it, so check for a later sale.</p>
+    <button data-url="https://pa_allegheny.uslandrecords.com/palr/">Copy name and open deed records</button>
+  </div>
+
+  <div class="box">
+    <h2>2. County property records</h2>
+    <p>Look up a property by address to see the current owner. The county asks you to sign up to search by owner name.</p>
+    <button data-url="https://www.alleghenycounty.us/Services/Property-Assessments-and-Real-Estate/Property-Record-Search">Copy name and open county records</button>
+  </div>
+
+  <div class="box">
+    <h2>3. Sheriff sale properties by name</h2>
+    <p>Your Sheriff Sale Finder searches owner and defendant names on the sale lists. Work PC only; double-click START.cmd first. Paste the name into the "Defendant / owner" filter.</p>
+    <button data-url="http://localhost:5055">Copy name and open Sheriff Sale Finder</button>
+  </div>
+</main>
+<script>
+document.querySelectorAll('button[data-url]').forEach(function(b){
+  b.addEventListener('click', function(){
+    var name = [document.getElementById('last').value.trim(), document.getElementById('first').value.trim()].filter(Boolean).join(' ');
+    var msg = document.getElementById('msg');
+    if (name && navigator.clipboard) {
+      navigator.clipboard.writeText(name).then(function(){ msg.textContent = 'Copied: ' + name; },
+        function(){ msg.textContent = 'Could not copy. Type the name on the other site.'; });
+    }
+    window.open(b.dataset.url, '_blank', 'noopener');
+  });
+});
+</script>
+</body>
+</html>
