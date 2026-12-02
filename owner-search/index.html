@@ -36,6 +36,13 @@
     <button data-url="https://pa_allegheny.uslandrecords.com/palr/">Copy name and open deed records</button>
   </div>
 
+  <div class="box" style="padding:10px">
+    <h2>Search deeds by name right here</h2>
+    <p>This is the county Recorder of Deeds search, shown inside this page. Type or paste the name in its search form.</p>
+    <button id="show">Show the search here</button>
+    <div id="frameBox"></div>
+  </div>
+
   <div class="box">
     <h2>2. County property records</h2>
     <p>Look up a property by address to see the current owner. The county asks you to sign up to search by owner name.</p>
@@ -49,6 +56,18 @@
   </div>
 </main>
 <script>
+document.getElementById('show').addEventListener('click', function(){
+  var box = document.getElementById('frameBox');
+  var name = [document.getElementById('last').value.trim(), document.getElementById('first').value.trim()].filter(Boolean).join(' ');
+  if (name && navigator.clipboard) navigator.clipboard.writeText(name).then(function(){ document.getElementById('msg').textContent = 'Copied: ' + name; }, function(){});
+  if (box.firstChild) return;
+  document.querySelector('main').style.maxWidth = '1200px';
+  var f = document.createElement('iframe');
+  f.src = 'https://pa_allegheny.uslandrecords.com/palr/';
+  f.title = 'Allegheny County Recorder of Deeds search';
+  f.style.cssText = 'width:100%;height:80vh;border:0;border-radius:8px;background:#fff;margin-top:10px';
+  box.appendChild(f);
+});
 document.querySelectorAll('button[data-url]').forEach(function(b){
   b.addEventListener('click', function(){
     var name = [document.getElementById('last').value.trim(), document.getElementById('first').value.trim()].filter(Boolean).join(' ');
