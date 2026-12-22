@@ -1,51 +1,42 @@
-// Care Crafter SMS API — Twilio proxy (keeps credentials off the browser)
+// Care Crafter SMS API — Telnyx proxy. The key stays in Vercel, never in the page.
+// Vercel -> Settings -> Environment Variables:
+//   TELNYX_API_KEY  your Telnyx API key
+//   TELNYX_FROM     your Telnyx number, like +14125551234
+//   SMS_PASSCODE    a passcode you make up; the portal asks for it before sending
 module.exports = async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const { to, message } = req.body || {};
-  if (!to || !message) return res.status(400).json({ error: 'Missing to or message' });
-
-  const sid   = process.env.TWILIO_SID;
-  const token = process.env.TWILIO_TOKEN;
-  const from  = process.env.TWILIO_FROM;
-
-  if (!sid || !token || !from) {
-    return res.status(500).json({ error: 'Twilio credentials not configured in Vercel env vars' });
+  const key = process.env.TELNYX_API_KEY;
+  const from = process.env.TELNYX_FROM;
+  const pass = process.env.SMS_PASSCODE;
+  if (!key || !from || !pass) {
+    return res.status(500).json({ success: false, error: 'Texting is not set up in Vercel yet' });
+  }
+  if (req.headers['x-sms-pass'] !== pass) {
+    return res.status(401).json({ success: false, error: 'Wrong texting passcode' });
   }
 
-  // Format phone number
-  var phone = to.replace(/\D/g, '');
-  if (phone.length === 10) phone = '+1' + phone;
-  else if (phone.length === 11 && phone.startsWith('1')) phone = '+' + phone;
-  else phone = '+' + phone;
-
-  var body = 'To=' + encodeURIComponent(phone)
-           + '&From=' + encodeURIComponent(from)
-           + '&Body=' + encodeURIComponent(message);
-
-  var url = 'https://api.twilio.com/2010-04-01/Accounts/' + sid + '/Messages.json';
-  var auth = Buffer.from(sid + ':' + token).toString('base64');
+  const { to, message } = req.body || {};
+  if (typeof to !== 'string' || typeof message !== 'string' || !message.trim() || message.length > 1000) {
+    return res.status(400).json({ success: false, error: 'Missing or too long message' });
+  }
+  let digits = to.replace(/\D/g, '');
+  if (digits.length === 10) digits = '1' + digits;
+  if (!/^1\d{10}$/.test(digits)) {
+    return res.status(400).json({ success: false, error: 'Use a US phone number' });
+  }
 
   try {
-    var r = await fetch(url, {
+    const r = await fetch('https://api.telnyx.com/v2/messages', {
       method: 'POST',
-      headers: {
-        'Authorization': 'Basic ' + auth,
-        'Content-Type': 'application/x-www-form-urlencoded'
-      },
-      body: body
+      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: from, to: '+' + digits, text: message })
     });
-    var data = await r.json();
-    if (r.ok) {
-      res.status(200).json({ success: true, sid: data.sid });
-    } else {
-      res.status(400).json({ success: false, error: data.message || 'Twilio error' });
-    }
+    const data = await r.json();
+    if (r.ok) return res.status(200).json({ success: true, id: data.data && data.data.id });
+    const err = data.errors && data.errors[0];
+    return res.status(400).json({ success: false, error: (err && (err.detail || err.title)) || 'Telnyx error' });
   } catch (e) {
-    res.status(500).json({ success: false, error: e.message });
+    return res.status(500).json({ success: false, error: 'Could not reach Telnyx' });
   }
 };

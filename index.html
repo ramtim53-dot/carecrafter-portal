@@ -1045,14 +1045,14 @@ try { if (localStorage.getItem('cc_theme2') === 'light') document.documentElemen
             </div>
             <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem">
               <div style="font-size:10px;font-weight:700;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">SMS SETTINGS</div>
-              <div style="font-size:12px;color:var(--text2);margin-bottom:12px">Powered by <strong style="color:var(--blue2)">Twilio</strong> — texts sent via your verified Twilio number <strong style="color:var(--teal)">(412) 618-1434</strong></div>
+              <div style="font-size:12px;color:var(--text2);margin-bottom:12px">Powered by <strong style="color:var(--blue2)">Telnyx</strong> — texts are sent from your Telnyx number</div>
 
               <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
                 <button onclick="tsSendAll()" style="background:var(--green);color:#fff;border:none;border-radius:var(--radius);padding:10px 22px;font-size:13px;font-weight:700;cursor:pointer">📤 Send Texts</button>
                 <button onclick="tsExportExcel()" style="background:var(--blue);color:#fff;border:none;border-radius:var(--radius);padding:10px 22px;font-size:13px;font-weight:700;cursor:pointer">📥 Export Excel</button>
                 <span id="ts-send-status" style="font-size:12px"></span>
               </div>
-              <div style="font-size:11px;color:var(--text3);margin-top:10px">💡 Texts are sent via <b>Twilio A2P</b>. Once your campaign is approved (24-48hrs), messages will deliver to all US carriers.</div>
+              <div style="font-size:11px;color:var(--text3);margin-top:10px">💡 Telnyx needs 10DLC approval before US carriers will deliver texts.</div>
             </div>
           </div>
 
@@ -5303,11 +5303,7 @@ function tsSendAll() {
     var msg = tsGetMessage(name, count);
     var fullPhone = phone.startsWith('1') ? '+'+phone : '+1'+phone;
 
-    fetch('/api/sms', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({to: fullPhone, message: msg})
-    })
+    smsFetch(fullPhone, msg)
     .then(function(r){ return r.json(); })
     .then(function(data) {
       if (data.success) {
@@ -5434,11 +5430,7 @@ function ctSendAll() {
     var phone = e[0];
     var fullPhone = phone.startsWith('+') ? phone : (phone.length === 10 ? '+1'+phone : '+'+phone);
     setTimeout(function() {
-      fetch('/api/sms', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({to: fullPhone, message: msg})
-      })
+      smsFetch(fullPhone, msg)
       .then(function(r) { return r.json(); })
       .then(function(data) {
         if (data.success) sent++; else failed++;
@@ -5479,6 +5471,20 @@ showView = function(id) {
 };
 
 
+// Texting: the server checks this passcode, so strangers cannot use our number.
+function smsFetch(to, msg) {
+  var pass = sessionStorage.getItem('cc_sms_pass') || (prompt('Enter the texting passcode') || '').trim();
+  if (pass) sessionStorage.setItem('cc_sms_pass', pass);
+  return fetch('/api/sms', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'x-sms-pass': pass},
+    body: JSON.stringify({to: to, message: msg})
+  }).then(function(r) {
+    if (r.status === 401) sessionStorage.removeItem('cc_sms_pass');
+    return r;
+  });
+}
+
 // --- QUICK TEXT ---
 var qtHistory = [];
 function qtCount(el) {
@@ -5498,11 +5504,7 @@ function qtSend() {
   var phone = to.length === 10 ? "+1" + to : "+" + to;
   btn.disabled = true; btn.textContent = "Sending...";
   st.textContent = "";
-  fetch("/api/sms", {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({to: phone, message: msg})
-  })
+  smsFetch(phone, msg)
   .then(function(r) { return r.json(); })
   .then(function(data) {
     btn.disabled = false; btn.textContent = "📤 Send Text";
