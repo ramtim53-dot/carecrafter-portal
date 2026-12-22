@@ -5473,14 +5473,14 @@ showView = function(id) {
 
 // Texting: the server checks this passcode, so strangers cannot use our number.
 function smsFetch(to, msg) {
-  var pass = sessionStorage.getItem('cc_sms_pass') || (prompt('Enter the texting passcode') || '').trim();
-  if (pass) sessionStorage.setItem('cc_sms_pass', pass);
+  var pass = localStorage.getItem('cc_sms_pass') || (prompt('Enter the texting passcode') || '').trim();
+  if (pass) localStorage.setItem('cc_sms_pass', pass);
   return fetch('/api/sms', {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'x-sms-pass': pass},
     body: JSON.stringify({to: to, message: msg})
   }).then(function(r) {
-    if (r.status === 401) sessionStorage.removeItem('cc_sms_pass');
+    if (r.status === 401) localStorage.removeItem('cc_sms_pass');
     return r;
   });
 }
