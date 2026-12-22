@@ -6,7 +6,8 @@
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const key = process.env.TELNYX_API_KEY;
+  // Strip spaces, line breaks and quotes that often come along when pasting.
+  const key = (process.env.TELNYX_API_KEY || '').replace(/[\s"']/g, '').replace(/^Bearer/i, '');
   const from = process.env.TELNYX_FROM;
   const pass = process.env.SMS_PASSCODE;
   if (!key || !from || !pass) {
@@ -14,6 +15,12 @@ module.exports = async (req, res) => {
   }
   if (req.headers['x-sms-pass'] !== pass) {
     return res.status(401).json({ success: false, error: 'Wrong texting passcode' });
+  }
+
+  // Only reached with the right passcode. Describes the shape, never the key itself.
+  if (!key.startsWith('KEY') || !key.includes('_')) {
+    return res.status(500).json({ success: false, error: 'The saved API key is not a full Telnyx key (' + key.length + ' characters, ' +
+      (key.startsWith('KEY') ? 'starts with KEY but the secret part after _ is missing' : 'does not start with KEY') + ')' });
   }
 
   const { to, message } = req.body || {};
